@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TIER LIST MAKER</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for clean PNG export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       STRICT GEOMETRY, ARIAL FONT & MONOCHROME DESIGN TOKENS
+       Zero rounded corners everywhere. Arial across all elements.
+       Strict grayscale except tier labels and modal color swatches.
+       ========================================================================== */
+    *, *::before, *::after {
+      border-radius: 0px !important;
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    :root {
+      --bg-black: #000000;
+      --bg-charcoal: #121212;
+      --bg-surface: #1A1A1A;
+      --bg-elevated: #262626;
+      --border-subtle: #333333;
+      --border-strong: #555555;
+      --text-primary: #FFFFFF;
+      --text-secondary: #A3A3A3;
+    }
+
+    html, body, button, input, select, textarea, div, span, label, h1, h2, h3, h4, p {
+      font-family: Arial, Helvetica, sans-serif !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-black);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .label-caps {
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Custom Scrollbar (Strict Grayscale, Square) */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #333333;
+      border: 1px solid #121212;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555555;
+    }
+
+    /* Control Button Base */
+    .btn-mono {
+      background-color: #1A1A1A;
+      color: #FFFFFF;
+      border: 1px solid #333333;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn-mono:hover:not(:disabled) {
+      background-color: #262626;
+      border-color: #666666;
+    }
+    .btn-mono:active:not(:disabled) {
+      background-color: #333333;
+    }
+    .btn-mono:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: #FFFFFF;
+      color: #000000;
+      border: 1px solid #FFFFFF;
+      transition: background-color 0.12s ease, color 0.12s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: #D4D4D4;
+      border-color: #D4D4D4;
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Tier Row Layout */
+    .tier-row {
+      display: flex;
+      align-items: stretch;
+      min-height: 98px;
+      background-color: #121212;
+      border-bottom: 1px solid #333333;
+    }
+    .tier-row:last-child {
+      border-bottom: none;
+    }
+
+    /* Tier Label Block (Only color exception on main board) */
+    .tier-label-block {
+      width: 118px;
+      min-width: 118px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      border-right: 1px solid #333333;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1rem;
+      line-height: 1.2;
+      word-break: break-word;
+      cursor: text;
+      outline: none;
+      user-select: text;
+    }
+    .tier-label-block:focus {
+      box-shadow: inset 0 0 0 2px #000000;
+    }
+
+    /* Dropzone Area */
+    .tier-dropzone {
+      flex: 1;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 6px;
+      padding: 5px;
+      min-height: 98px;
+      background-color: #121212;
+      position: relative;
+      transition: background-color 0.12s ease;
+    }
+    .tier-dropzone.drag-active {
+      background-color: #1E1E1E;
+      box-shadow: inset 0 0 0 1px #FFFFFF;
+    }
+
+    /* Unranked Pool Dropzone (Clickable empty area) */
+    .unranked-dropzone {
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 8px;
+      min-height: 124px;
+      padding: 12px;
+      background-color: #121212;
+      border: 1px solid #333333;
+      position: relative;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .unranked-dropzone:hover {
+      background-color: #171717;
+      border-color: #555555;
+    }
+    .unranked-dropzone.drag-active {
+      background-color: #1E1E1E;
+      border-color: #FFFFFF;
+    }
+    .unranked-dropzone.file-drag-active {
+      background-color: #1E1E1E;
+      border: 1px dashed #FFFFFF;
+    }
+
+    /* Row Controls Panel (3x2 grid: Up, Settings, Delete / Down, Clear, Add Below) */
+    .row-controls {
+      width: 96px;
+      min-width: 96px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      background-color: #1A1A1A;
+      border-left: 1px solid #333333;
+    }
+    .row-ctrl-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #1A1A1A;
+      color: #A3A3A3;
+      border: none;
+      border-right: 1px solid #262626;
+      border-bottom: 1px solid #262626;
+      cursor: pointer;
+      transition: background-color 0.1s ease, color 0.1s ease;
+      padding: 0;
+    }
+    .row-ctrl-btn:nth-child(3n) {
+      border-right: none;
+    }
+    .row-ctrl-btn:nth-child(n+4) {
+      border-bottom: none;
+    }
+    .row-ctrl-btn:hover:not(:disabled) {
+      background-color: #262626;
+      color: #FFFFFF;
+    }
+    .row-ctrl-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .row-ctrl-btn.btn-delete-row:hover {
+      background-color: #FFFFFF;
+      color: #000000;
+    }
+
+    /* Square Thumbnail Tile (88x88px) */
+    .tier-item {
+      width: 88px;
+      height: 88px;
+      background-color: #000000;
+      border: 1px solid #333333;
+      position: relative;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .tier-item:active {
+      cursor: grabbing;
+    }
+    .tier-item.is-dragging {
+      opacity: 0.25;
+      border-color: #FFFFFF;
+    }
+    .tier-item img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+    .fit-cover .tier-item img {
+      object-fit: cover;
+    }
+    .fit-contain .tier-item img {
+      object-fit: contain;
+      background-color: #0A0A0A;
+    }
+
+    /* Item Delete Button (top-right on hover) */
+    .item-delete-btn {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 22px;
+      height: 22px;
+      background-color: rgba(0, 0, 0, 0.88);
+      color: #FFFFFF;
+      border: none;
+      border-left: 1px solid #333333;
+      border-bottom: 1px solid #333333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.1s ease, background-color 0.1s ease;
+      z-index: 5;
+    }
+    .tier-item:hover .item-delete-btn,
+    .tier-item:focus-within .item-delete-btn {
+      opacity: 1;
+    }
+    .item-delete-btn:hover {
+      background-color: #FFFFFF;
+      color: #000000;
+    }
+
+    /* Insertion Marker for precise drag reordering */
+    .drop-indicator {
+      width: 3px;
+      height: 88px;
+      background-color: #FFFFFF;
+      flex-shrink: 0;
+      pointer-events: none;
+      align-self: flex-start;
+    }
+
+    /* Touch Drag Ghost */
+    .touch-drag-ghost {
+      position: fixed;
+      width: 88px;
+      height: 88px;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0.9;
+      border: 2px solid #FFFFFF;
+      background-color: #000000;
+      transform: translate(-50%, -50%);
+    }
+    .touch-drag-ghost img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Export Mode Overrides (clean capture via html2canvas) */
+    .exporting .row-controls,
+    .exporting .item-delete-btn,
+    .exporting .drop-indicator {
+      display: none !important;
+    }
+    .exporting .tier-dropzone,
+    .exporting .tier-row {
+      box-shadow: none !important;
+    }
+
+    /* Native Color Input Styling */
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: 1px solid #333333;
+      padding: 0;
+      background: #000000;
+      cursor: pointer;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: none;
+    }
+
+    /* Responsive tweaks */
+    @media (max-width: 640px) {
+      .tier-label-block {
+        width: 84px;
+        min-width: 84px;
+        font-size: 0.85rem;
+      }
+      .tier-item {
+        width: 72px;
+        height: 72px;
+      }
+      .drop-indicator {
+        height: 72px;
+      }
+      .tier-row, .tier-dropzone {
+        min-height: 82px;
+      }
+      .row-controls {
+        width: 84px;
+        min-width: 84px;
+      }
+    }
+  </style>
+</head>
+<body class="fit-cover min-h-screen flex flex-col bg-[#000000] text-[#FFFFFF]">
+
+  <!-- ========================================================================
+       TOP CONTROL BAR
+       ======================================================================== -->
+  <header class="w-full bg-[#121212] border-b border-[#333333] sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-3 flex flex-col gap-3">
+      <!-- Row 1: Title + Primary Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+          <span class="label-caps text-[11px] font-bold px-2 py-1 bg-[#262626] border border-[#333333] text-[#A3A3A3] shrink-0">
+            TIERMAKER
+          </span>
+          <input
+            id="boardTitleInput"
+            type="text"
+            value="UNTITLED TIER LIST"
+            aria-label="Tier List Title"
+            class="w-full max-w-md bg-[#000000] border border-[#333333] focus:border-[#FFFFFF] focus:outline-none px-3 py-1.5 text-sm sm:text-base font-bold tracking-wide text-[#FFFFFF]"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Hidden File Input -->
+          <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden" />
+
+          <!-- Upload Images -->
+          <button id="uploadBtn" type="button" class="btn-mono px-3 py-2 text-xs label-caps font-bold flex items-center gap-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4H3v-4M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+            Upload Images
+          </button>
+
+          <!-- Load Demo Tiles -->
+          <button id="demoTilesBtn" type="button" class="btn-mono px-3 py-2 text-xs label-caps font-bold flex items-center gap-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+              <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+            </svg>
+            Load Demo Tiles
+          </button>
+
+          <!-- Share / Copy List -->
+          <button id="shareBtn" type="button" class="btn-mono px-3 py-2 text-xs label-caps font-bold flex items-center gap-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+            Share / Copy List
+          </button>
+
+          <!-- Download PNG -->
+          <button id="downloadPngBtn" type="button" class="btn-primary px-3.5 py-2 text-xs label-caps font-bold flex items-center gap-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 15v4H3v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            Download PNG
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Templates + Fit Toggle + Reset -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#262626]">
+        <!-- Preset Template Selector -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="label-caps text-[11px] text-[#A3A3A3] mr-1 font-bold">TEMPLATE:</span>
+          <button type="button" data-template="fs" class="template-btn btn-mono px-2.5 py-1 text-[11px] label-caps font-bold">
+            F - S Tier
+          </button>
+          <button type="button" data-template="scale10" class="template-btn btn-mono px-2.5 py-1 text-[11px] label-caps font-bold">
+            1 - 10 Scale
+          </button>
+          <button type="button" data-template="badgood" class="template-btn btn-mono px-2.5 py-1 text-[11px] label-caps font-bold">
+            Bad - Good
+          </button>
+        </div>
+
+        <!-- Fit Toggle & Reset Board -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center border border-[#333333] bg-[#000000]">
+            <span class="label-caps text-[10px] text-[#A3A3A3] px-2 font-bold">FIT:</span>
+            <button id="fitCoverBtn" type="button" class="px-2.5 py-1 text-[11px] label-caps bg-[#FFFFFF] text-[#000000] font-bold cursor-pointer">
+              Cover
+            </button>
+            <button id="fitContainBtn" type="button" class="px-2.5 py-1 text-[11px] label-caps bg-[#1A1A1A] text-[#A3A3A3] hover:text-[#FFFFFF] cursor-pointer">
+              Contain
+            </button>
+          </div>
+
+          <button id="resetBoardBtn" type="button" class="btn-mono px-2.5 py-1 text-[11px] label-caps font-bold">
+            Reset Board
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN CONTENT: TIER BOARD + UNRANKED DOCK
+       ======================================================================== -->
+  <main class="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-5 flex flex-col gap-6">
+
+    <!-- TIER LIST BOARD SECTION -->
+    <section aria-label="Tier List Board" class="w-full">
+      <!-- Capture Wrapper for html2canvas -->
+      <div id="exportCaptureArea" class="bg-[#000000] border border-[#333333]">
+        <!-- Export Header (shown cleanly inside PNG export) -->
+        <div id="exportBoardHeader" class="hidden px-4 py-2.5 bg-[#121212] border-b border-[#333333] flex items-center justify-between">
+          <h2 id="exportBoardTitleText" class="text-base font-bold tracking-wide text-[#FFFFFF]">UNTITLED TIER LIST</h2>
+          <span class="label-caps text-[10px] text-[#A3A3A3]">TIER LIST</span>
+        </div>
+
+        <!-- Tier Rows Container -->
+        <div id="tierBoard" class="w-full flex flex-col">
+          <!-- Rows rendered dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Add Tier Row Button -->
+      <button id="addTierRowBtn" type="button" class="w-full mt-2 btn-mono py-2.5 text-xs label-caps font-bold flex items-center justify-center gap-2">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        Add Tier Row
+      </button>
+    </section>
+
+    <!-- UNRANKED IMAGE DOCK / POOL -->
+    <section aria-label="Unranked Image Pool" class="w-full flex flex-col gap-2 pb-8">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h3 class="label-caps text-xs font-bold text-[#FFFFFF]">Unranked Pool</h3>
+          <span id="unrankedCountBadge" class="label-caps text-[11px] px-2 py-0.5 bg-[#1A1A1A] border border-[#333333] text-[#A3A3A3]">
+            0 ITEMS
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] text-[#A3A3A3] hidden sm:inline">
+            Click box below or drag &amp; drop image files to upload
+          </span>
+          <button id="clearAllImagesBtn" type="button" class="btn-mono px-2.5 py-1 text-[11px] label-caps font-bold">
+            Clear All Images
+          </button>
+        </div>
+      </div>
+
+      <div id="unrankedPool" class="unranked-dropzone" data-zone="unranked" title="Click empty space or drop images here to upload">
+        <!-- Empty state or unranked thumbnails rendered dynamically via JS -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       TIER ROW SETTINGS MODAL (Sharp-edged, Monochrome + Color Swatches)
+       ======================================================================== -->
+  <div id="tierSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+    <div class="w-full max-w-md bg-[#121212] border border-[#333333] flex flex-col">
+      <!-- Modal Header -->
+      <div class="px-4 py-3 bg-[#1A1A1A] border-b border-[#333333] flex items-center justify-between">
+        <h3 id="modalHeading" class="label-caps text-xs font-bold text-[#FFFFFF]">Tier Row Settings</h3>
+        <button id="closeModalBtn" type="button" class="btn-mono w-7 h-7 flex items-center justify-center text-sm" aria-label="Close modal">
+          &times;
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 flex flex-col gap-4">
+        <!-- Tier Name Input -->
+        <div class="flex flex-col gap-1.5">
+          <label for="modalTierName" class="label-caps text-[11px] text-[#A3A3A3] font-bold">Tier Label</label>
+          <input
+            id="modalTierName"
+            type="text"
+            class="w-full bg-[#000000] border border-[#333333] focus:border-[#FFFFFF] focus:outline-none px-3 py-2 text-sm text-[#FFFFFF]"
+          />
+        </div>
+
+        <!-- Tier Color Picker & Swatches -->
+        <div class="flex flex-col gap-2">
+          <label class="label-caps text-[11px] text-[#A3A3A3] font-bold">Label Background Color</label>
+          <!-- 16 Preset Swatch Grid -->
+          <div id="colorSwatchGrid" class="grid grid-cols-8 gap-1.5"></div>
+          <!-- Hex + Native Color Picker -->
+          <div class="flex items-center gap-2 mt-1">
+            <input id="modalColorPicker" type="color" class="w-10 h-9 shrink-0" aria-label="Pick custom color" />
+            <input
+              id="modalColorHex"
+              type="text"
+              maxlength="7"
+              placeholder="#FF7F7F"
+              class="flex-1 bg-[#000000] border border-[#333333] focus:border-[#FFFFFF] focus:outline-none px-3 py-1.5 text-sm label-caps text-[#FFFFFF]"
+            />
+          </div>
+        </div>
+
+        <!-- Row Management Actions -->
+        <div class="pt-3 border-t border-[#262626] flex flex-col gap-2">
+          <span class="label-caps text-[11px] text-[#A3A3A3] font-bold">Row Actions</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="modalInsertAboveBtn" type="button" class="btn-mono py-2 px-3 text-[11px] label-caps font-bold">
+              + Insert Row Above
+            </button>
+            <button id="modalInsertBelowBtn" type="button" class="btn-mono py-2 px-3 text-[11px] label-caps font-bold">
+              + Insert Row Below
+            </button>
+            <button id="modalClearRowBtn" type="button" class="btn-mono py-2 px-3 text-[11px] label-caps font-bold">
+              Clear Row Items
+            </button>
+            <button id="modalDeleteRowBtn" type="button" class="btn-mono py-2 px-3 text-[11px] label-caps font-bold">
+              Delete Row
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-4 py-3 bg-[#1A1A1A] border-t border-[#333333] flex justify-end">
+        <button id="modalDoneBtn" type="button" class="btn-primary px-4 py-1.5 text-xs label-caps font-bold">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       SHARE & IMPORT TIER LIST MODAL (Includes Tiers, Colors & Images)
+       ======================================================================== -->
+  <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="shareModalHeading">
+    <div class="w-full max-w-lg bg-[#121212] border border-[#333333] flex flex-col">
+      <!-- Modal Header -->
+      <div class="px-4 py-3 bg-[#1A1A1A] border-b border-[#333333] flex items-center justify-between">
+        <h3 id="shareModalHeading" class="label-caps text-xs font-bold text-[#FFFFFF]">Share &amp; Copy Tier List (Tiers + Images)</h3>
+        <button id="closeShareModalBtn" type="button" class="btn-mono w-7 h-7 flex items-center justify-center text-sm" aria-label="Close share modal">
+          &times;
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 flex flex-col gap-4">
+        <!-- Direct Shareable Link -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <label for="shareLinkInput" class="label-caps text-[11px] text-[#A3A3A3] font-bold">Shareable Link</label>
+            <span id="sharePayloadSize" class="label-caps text-[10px] text-[#A3A3A3]">0 KB</span>
+          </div>
+          <div class="flex items-stretch gap-2">
+            <input
+              id="shareLinkInput"
+              type="text"
+              readonly
+              class="flex-1 bg-[#000000] border border-[#333333] px-3 py-2 text-xs text-[#FFFFFF] focus:outline-none"
+            />
+            <button id="copyShareLinkBtn" type="button" class="btn-primary px-3.5 py-2 text-xs label-caps font-bold shrink-0">
+              Copy Shareable Link
+            </button>
+          </div>
+          <p id="shareLinkWarning" class="text-[11px] text-[#A3A3A3] hidden">
+            Note: Many images create a long link. If a chat app truncates URLs, use Copy Share Code below.
+          </p>
+        </div>
+
+        <!-- Raw Share Code -->
+        <div class="pt-3 border-t border-[#262626] flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <label for="shareCodeInput" class="label-caps text-[11px] text-[#A3A3A3] font-bold">Share Code</label>
+            <button id="copyShareCodeBtn" type="button" class="btn-mono px-2.5 py-1 text-[11px] label-caps font-bold">
+              Copy Share Code
+            </button>
+          </div>
+          <input
+            id="shareCodeInput"
+            type="text"
+            readonly
+            class="w-full bg-[#000000] border border-[#333333] px-3 py-2 text-xs text-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+
+        <!-- Import / Load Shared List -->
+        <div class="pt-3 border-t border-[#262626] flex flex-col gap-1.5">
+          <label for="importShareTextarea" class="label-caps text-[11px] text-[#A3A3A3] font-bold">Import / Load Shared List</label>
+          <textarea
+            id="importShareTextarea"
+            rows="3"
+            placeholder="Paste a shareable link (#share=...) or raw share code here..."
+            class="w-full bg-[#000000] border border-[#333333] focus:border-[#FFFFFF] focus:outline-none p-2.5 text-xs text-[#FFFFFF] resize-y"
+          ></textarea>
+          <div class="flex items-center justify-between gap-2 mt-1">
+            <span class="text-[11px] text-[#A3A3A3]">Replaces current board with the shared tiers and images.</span>
+            <button id="loadSharedDataBtn" type="button" class="btn-primary px-3.5 py-1.5 text-xs label-caps font-bold shrink-0">
+              Load List
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-4 py-3 bg-[#1A1A1A] border-t border-[#333333] flex justify-end">
+        <button id="shareModalDoneBtn" type="button" class="btn-mono px-4 py-1.5 text-xs label-caps font-bold">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       TOAST NOTIFICATION CONTAINER (Strict Monochrome, Square)
+       ======================================================================== -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================================
+       APPLICATION LOGIC
+       ======================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ----------------------------------------------------------------------
+         CONSTANTS & PRESET TEMPLATES
+         ---------------------------------------------------------------------- */
+      const PRESET_TEMPLATES = {
+        fs: [
+          { name: 'S', color: '#FF7F7F' },
+          { name: 'A', color: '#FFBF7F' },
+          { name: 'B', color: '#FFDF7F' },
+          { name: 'C', color: '#FFFF7F' },
+          { name: 'D', color: '#BFFF7F' },
+          { name: 'F', color: '#7FBFFF' }
+        ],
+        scale10: [
+          { name: '10', color: '#FF7F7F' },
+          { name: '9',  color: '#FF9F7F' },
+          { name: '8',  color: '#FFBF7F' },
+          { name: '7',  color: '#FFDF7F' },
+          { name: '6',  color: '#FFFF7F' },
+          { name: '5',  color: '#DFFF7F' },
+          { name: '4',  color: '#BFFF7F' },
+          { name: '3',  color: '#7FFFBF' },
+          { name: '2',  color: '#7FDFFF' },
+          { name: '1',  color: '#7F9FFF' }
+        ],
+        badgood: [
+          { name: 'Great',    color: '#7FFF7F' },
+          { name: 'Good',     color: '#BFFF7F' },
+          { name: 'Okay',     color: '#FFFF7F' },
+          { name: 'Mid',      color: '#FFDF7F' },
+          { name: 'Bad',      color: '#FF9F7F' },
+          { name: 'Terrible', color: '#FF7F7F' }
+        ]
+      };
+
+      const COLOR_SWATCHES = [
+        '#FF7F7F', '#FF9F7F', '#FFBF7F', '#FFDF7F', '#FFFF7F', '#BFFF7F', '#7FFF7F', '#7FFFBF',
+        '#7FFFFF', '#7FBFFF', '#7F7FFF', '#BF7FFF', '#FF7FFF', '#FF7FBF', '#E5E5E5', '#737373'
+      ];
+
+      /* ----------------------------------------------------------------------
+         APPLICATION STATE
+         ---------------------------------------------------------------------- */
+      let idCounter = 1;
+      const genId = (prefix) => `${prefix}_${Date.now()}_${idCounter++}`;
+
+      const state = {
+        activeTemplate: 'fs',
+        fitMode: 'cover', // 'cover' | 'contain'
+        tiers: [],        // [{ id, name, color, items: [itemId, ...] }]
+        unranked: [],     // [itemId, ...]
+        items: {},        // { [itemId]: { id, src, name } }
+        editingTierId: null
+      };
+
+      // Drag state
+      let draggedItemId = null;
+      let dropIndicatorEl = null;
+      let currentDropTarget = null; // { zone: 'unranked' | tierId, index: number }
+
+      // Touch drag state
+      const touchDrag = {
+        active: false,
+        itemId: null,
+        startX: 0,
+        startY: 0,
+        ghostEl: null,
+        moved: false
+      };
+
+      /* ----------------------------------------------------------------------
+         DOM REFERENCES (Verified 1-to-1 against HTML)
+         ---------------------------------------------------------------------- */
+      const boardTitleInput = document.getElementById('boardTitleInput');
+      const exportCaptureArea = document.getElementById('exportCaptureArea');
+      const exportBoardHeader = document.getElementById('exportBoardHeader');
+      const exportBoardTitleText = document.getElementById('exportBoardTitleText');
+      const tierBoard = document.getElementById('tierBoard');
+      const unrankedPool = document.getElementById('unrankedPool');
+      const unrankedCountBadge = document.getElementById('unrankedCountBadge');
+      const imageFileInput = document.getElementById('imageFileInput');
+      const uploadBtn = document.getElementById('uploadBtn');
+      const demoTilesBtn = document.getElementById('demoTilesBtn');
+      const shareBtn = document.getElementById('shareBtn');
+      const downloadPngBtn = document.getElementById('downloadPngBtn');
+      const addTierRowBtn = document.getElementById('addTierRowBtn');
+      const resetBoardBtn = document.getElementById('resetBoardBtn');
+      const clearAllImagesBtn = document.getElementById('clearAllImagesBtn');
+      const fitCoverBtn = document.getElementById('fitCoverBtn');
+      const fitContainBtn = document.getElementById('fitContainBtn');
+      const templateBtns = document.querySelectorAll('.template-btn');
+
+      // Row Settings Modal elements
+      const tierSettingsModal = document.getElementById('tierSettingsModal');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const modalDoneBtn = document.getElementById('modalDoneBtn');
+      const modalTierName = document.getElementById('modalTierName');
+      const modalColorPicker = document.getElementById('modalColorPicker');
+      const modalColorHex = document.getElementById('modalColorHex');
+      const colorSwatchGrid = document.getElementById('colorSwatchGrid');
+      const modalInsertAboveBtn = document.getElementById('modalInsertAboveBtn');
+      const modalInsertBelowBtn = document.getElementById('modalInsertBelowBtn');
+      const modalClearRowBtn = document.getElementById('modalClearRowBtn');
+      const modalDeleteRowBtn = document.getElementById('modalDeleteRowBtn');
+
+      // Share Modal elements
+      const shareModal = document.getElementById('shareModal');
+      const closeShareModalBtn = document.getElementById('closeShareModalBtn');
+      const shareModalDoneBtn = document.getElementById('shareModalDoneBtn');
+      const shareLinkInput = document.getElementById('shareLinkInput');
+      const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
+      const shareCodeInput = document.getElementById('shareCodeInput');
+      const copyShareCodeBtn = document.getElementById('copyShareCodeBtn');
+      const importShareTextarea = document.getElementById('importShareTextarea');
+      const loadSharedDataBtn = document.getElementById('loadSharedDataBtn');
+      const sharePayloadSize = document.getElementById('sharePayloadSize');
+      const shareLinkWarning = document.getElementById('shareLinkWarning');
+
+      // Toast container
+      const toastContainer = document.getElementById('toastContainer');
+
+      /* ----------------------------------------------------------------------
+         UTILITY FUNCTIONS
+         ---------------------------------------------------------------------- */
+      /**
+       * Computes high-contrast text color (#000000 or #FFFFFF) for a given hex background.
+       */
+      function getContrastTextColor(hex) {
+        const clean = String(hex || '#CCCCCC').replace('#', '');
+        if (clean.length !== 6) return '#000000';
+        const r = parseInt(clean.substring(0, 2), 16);
+        const g = parseInt(clean.substring(2, 4), 16);
+        const b = parseInt(clean.substring(4, 6), 16);
+        if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '#000000';
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return luminance > 0.52 ? '#000000' : '#FFFFFF';
+      }
+
+      /**
+       * Displays a sharp-edged monochrome toast message.
+       */
+      function showToast(message) {
+        const el = document.createElement('div');
+        el.className = 'bg-[#1A1A1A] text-[#FFFFFF] border border-[#FFFFFF] px-3.5 py-2 text-xs label-caps font-bold pointer-events-auto';
+        el.textContent = message;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 2600);
+      }
+
+      /**
+       * Copies text reliably to clipboard using a temporary textarea fallback (works in iframes).
+       */
+      function copyTextToClipboard(text) {
+        const tempInput = document.createElement('textarea');
+        tempInput.value = text;
+        tempInput.setAttribute('readonly', '');
+        tempInput.style.position = 'fixed';
+        tempInput.style.left = '-9999px';
+        tempInput.style.top = '0';
+        document.body.appendChild(tempInput);
+        tempInput.focus();
+        tempInput.select();
+        let success = false;
+        try {
+          success = document.execCommand('copy');
+        } catch (err) {
+          success = false;
+        }
+        document.body.removeChild(tempInput);
+        return success;
+      }
+
+      /**
+       * Creates or retrieves the single white vertical drop indicator element.
+       */
+      function getDropIndicator() {
+        if (!dropIndicatorEl) {
+          dropIndicatorEl = document.createElement('div');
+          dropIndicatorEl.className = 'drop-indicator';
+        }
+        return dropIndicatorEl;
+      }
+
+      function removeDropIndicator() {
+        if (dropIndicatorEl && dropIndicatorEl.parentNode) {
+          dropIndicatorEl.parentNode.removeChild(dropIndicatorEl);
+        }
+      }
+
+      /**
+       * Deletes a tier row by ID and returns its items back to the unranked pool.
+       */
+      function deleteTierRowById(tierId) {
+        if (state.tiers.length <= 1) {
+          showToast('CANNOT DELETE THE LAST ROW');
+          return false;
+        }
+        const idx = state.tiers.findIndex(t => t.id === tierId);
+        if (idx === -1) return false;
+        const [removed] = state.tiers.splice(idx, 1);
+        if (removed.items.length > 0) {
+          state.unranked.push(...removed.items);
+        }
+        renderAll();
+        showToast(`DELETED ROW "${removed.name}"`);
+        return true;
+      }
+
+      /**
+       * Removes an item ID from all zones (any tier or unranked).
+       */
+      function removeItemFromAllZones(itemId) {
+        state.unranked = state.unranked.filter(id => id !== itemId);
+        state.tiers.forEach(tier => {
+          tier.items = tier.items.filter(id => id !== itemId);
+        });
+      }
+
+      /**
+       * Moves an item to a target zone ('unranked' or tierId) at a specific index.
+       */
+      function moveItemToZone(itemId, targetZone, targetIndex) {
+        if (!state.items[itemId]) return;
+
+        let sourceArray = null;
+        let oldIndex = -1;
+        if (state.unranked.includes(itemId)) {
+          sourceArray = state.unranked;
+          oldIndex = state.unranked.indexOf(itemId);
+        } else {
+          for (const t of state.tiers) {
+            const idx = t.items.indexOf(itemId);
+            if (idx !== -1) {
+              sourceArray = t.items;
+              oldIndex = idx;
+              break;
+            }
+          }
+        }
+
+        const destArray = targetZone === 'unranked'
+          ? state.unranked
+          : (state.tiers.find(t => t.id === targetZone)?.items || null);
+
+        if (!destArray) return;
+
+        let insertIdx = targetIndex;
+        if (sourceArray) {
+          sourceArray.splice(oldIndex, 1);
+          if (sourceArray === destArray && oldIndex < insertIdx) {
+            insertIdx--;
+          }
+        }
+
+        const clampedIndex = Math.max(0, Math.min(insertIdx, destArray.length));
+        destArray.splice(clampedIndex, 0, itemId);
+        renderAll();
+      }
+
+      /* ----------------------------------------------------------------------
+         DEMO TILES GENERATOR (10 Crisp Monochrome Geometric SVGs)
+         ---------------------------------------------------------------------- */
+      function generateDemoTiles() {
+        const patterns = [
+          { label: '01', svg: '<rect x="16" y="16" width="56" height="56" fill="none" stroke="#FFF" stroke-width="3"/><rect x="30" y="30" width="28" height="28" fill="#FFF"/>' },
+          { label: '02', svg: '<circle cx="44" cy="44" r="28" fill="none" stroke="#FFF" stroke-width="3"/><circle cx="44" cy="44" r="10" fill="#FFF"/>' },
+          { label: '03', svg: '<polygon points="44,14 74,70 14,70" fill="none" stroke="#FFF" stroke-width="3"/><polygon points="44,34 58,60 30,60" fill="#FFF"/>' },
+          { label: '04', svg: '<line x1="14" y1="14" x2="74" y2="74" stroke="#FFF" stroke-width="4"/><line x1="74" y1="14" x2="14" y2="74" stroke="#FFF" stroke-width="4"/>' },
+          { label: '05', svg: '<rect x="14" y="18" width="60" height="8" fill="#FFF"/><rect x="14" y="40" width="60" height="8" fill="#A3A3A3"/><rect x="14" y="62" width="60" height="8" fill="#555"/>' },
+          { label: '06', svg: '<polygon points="44,12 72,44 44,76 16,44" fill="none" stroke="#FFF" stroke-width="3"/><rect x="38" y="38" width="12" height="12" fill="#FFF"/>' },
+          { label: '07', svg: '<rect x="16" y="16" width="24" height="24" fill="#FFF"/><rect x="48" y="16" width="24" height="24" fill="#333"/><rect x="16" y="48" width="24" height="24" fill="#333"/><rect x="48" y="48" width="24" height="24" fill="#FFF"/>' },
+          { label: '08', svg: '<polygon points="44,14 70,29 70,59 44,74 18,59 18,29" fill="none" stroke="#FFF" stroke-width="3"/>' },
+          { label: '09', svg: '<circle cx="44" cy="44" r="28" fill="none" stroke="#666" stroke-width="2"/><line x1="44" y1="10" x2="44" y2="78" stroke="#FFF" stroke-width="2"/><line x1="10" y1="44" x2="78" y2="44" stroke="#FFF" stroke-width="2"/>' },
+          { label: '10', svg: '<path d="M12 56 L28 32 L44 56 L60 32 L76 56" fill="none" stroke="#FFF" stroke-width="3"/>' }
+        ];
+
+        patterns.forEach(p => {
+          const svgMarkup = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 88 88">
+              <rect width="88" height="88" fill="#121212"/>
+              ${p.svg}
+              <text x="6" y="82" fill="#A3A3A3" font-family="Arial, sans-serif" font-size="8" font-weight="bold">TILE ${p.label}</text>
+            </svg>
+          `.trim();
+          const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup);
+          const id = genId('item');
+          state.items[id] = { id, src: dataUrl, name: `Demo Tile ${p.label}` };
+          state.unranked.push(id);
+        });
+
+        renderAll();
+        showToast('LOADED 10 DEMO TILES');
+      }
+
+      /* ----------------------------------------------------------------------
+         FILE UPLOAD & IMAGE COMPRESSION (Lightweight 140x140 for Sharing)
+         ---------------------------------------------------------------------- */
+      function optimizeImageForBoard(dataUrl, callback) {
+        if (typeof dataUrl !== 'string' || dataUrl.startsWith('data:image/svg+xml')) {
+          callback(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const MAX_DIM = 140;
+          let w = img.naturalWidth || MAX_DIM;
+          let h = img.naturalHeight || MAX_DIM;
+          if (w > MAX_DIM || h > MAX_DIM) {
+            if (w > h) {
+              h = Math.max(1, Math.round((h * MAX_DIM) / w));
+              w = MAX_DIM;
+            } else {
+              w = Math.max(1, Math.round((w * MAX_DIM) / h));
+              h = MAX_DIM;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          try {
+            let optimized = canvas.toDataURL('image/webp', 0.78);
+            if (!optimized.startsWith('data:image/webp')) {
+              optimized = canvas.toDataURL('image/jpeg', 0.78);
+            }
+            callback(optimized.length < dataUrl.length ? optimized : dataUrl);
+          } catch (e) {
+            callback(dataUrl);
+          }
+        };
+        img.onerror = () => callback(dataUrl);
+        img.src = dataUrl;
+      }
+
+      function handleImageFiles(fileList) {
+        const files = Array.from(fileList || []).filter(f => f.type && f.type.startsWith('image/'));
+        if (files.length === 0) {
+          showToast('NO VALID IMAGE FILES FOUND');
+          return;
+        }
+
+        let loadedCount = 0;
+        files.forEach(file => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            optimizeImageForBoard(e.target.result, (optimizedSrc) => {
+              const id = genId('item');
+              state.items[id] = {
+                id,
+                src: optimizedSrc,
+                name: file.name
+              };
+              state.unranked.push(id);
+              loadedCount++;
+              if (loadedCount === files.length) {
+                renderAll();
+                showToast(`ADDED ${loadedCount} IMAGE${loadedCount > 1 ? 'S' : ''}`);
+              }
+            });
+          };
+          reader.onerror = () => {
+            loadedCount++;
+            if (loadedCount === files.length) renderAll();
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         TEMPLATE MANAGEMENT
+         ---------------------------------------------------------------------- */
+      function updateTemplateHighlights(activeKey) {
+        templateBtns.forEach(btn => {
+          const isActive = btn.dataset.template === activeKey;
+          btn.style.backgroundColor = isActive ? '#FFFFFF' : '#1A1A1A';
+          btn.style.color = isActive ? '#000000' : '#FFFFFF';
+          btn.style.borderColor = isActive ? '#FFFFFF' : '#333333';
+        });
+      }
+
+      function applyTemplate(templateKey, silent = false) {
+        const preset = PRESET_TEMPLATES[templateKey];
+        if (!preset) return;
+
+        // Return all placed items safely to unranked pool
+        state.tiers.forEach(tier => {
+          if (tier.items.length > 0) {
+            state.unranked.push(...tier.items);
+          }
+        });
+
+        state.activeTemplate = templateKey;
+        state.tiers = preset.map(row => ({
+          id: genId('tier'),
+          name: row.name,
+          color: row.color,
+          items: []
+        }));
+
+        updateTemplateHighlights(templateKey);
+        renderAll();
+        if (!silent) {
+          showToast('APPLIED TEMPLATE');
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         RENDERING
+         ---------------------------------------------------------------------- */
+      function createItemElement(itemId) {
+        const item = state.items[itemId];
+        if (!item) return null;
+
+        const el = document.createElement('div');
+        el.className = 'tier-item';
+        el.draggable = true;
+        el.dataset.itemId = item.id;
+        el.title = item.name;
+
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = item.name;
+        img.draggable = false;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'item-delete-btn';
+        delBtn.innerHTML = '&times;';
+        delBtn.title = 'Remove image';
+        delBtn.setAttribute('aria-label', `Remove ${item.name}`);
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeItemFromAllZones(item.id);
+          delete state.items[item.id];
+          renderAll();
+        });
+
+        // HTML5 Drag Events
+        el.addEventListener('dragstart', (e) => {
+          draggedItemId = item.id;
+          el.classList.add('is-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', item.id);
+        });
+
+        el.addEventListener('dragend', () => {
+          draggedItemId = null;
+          el.classList.remove('is-dragging');
+          clearAllDragHighlights();
+          removeDropIndicator();
+        });
+
+        // Touch Drag Start
+        el.addEventListener('touchstart', (e) => {
+          if (e.target.closest('.item-delete-btn')) return;
+          if (e.touches.length !== 1) return;
+          const touch = e.touches[0];
+          touchDrag.active = true;
+          touchDrag.itemId = item.id;
+          touchDrag.startX = touch.clientX;
+          touchDrag.startY = touch.clientY;
+          touchDrag.moved = false;
+        }, { passive: true });
+
+        el.appendChild(img);
+        el.appendChild(delBtn);
+        return el;
+      }
+
+      function renderBoard() {
+        tierBoard.innerHTML = '';
+
+        state.tiers.forEach((tier, index) => {
+          const row = document.createElement('div');
+          row.className = 'tier-row';
+          row.dataset.tierId = tier.id;
+
+          // 1. Editable Colored Tier Label Block
+          const label = document.createElement('div');
+          label.className = 'tier-label-block';
+          label.contentEditable = 'true';
+          label.spellcheck = false;
+          label.style.backgroundColor = tier.color;
+          label.style.color = getContrastTextColor(tier.color);
+          label.textContent = tier.name;
+          label.title = 'Click to rename tier';
+
+          label.addEventListener('input', () => {
+            tier.name = label.textContent;
+          });
+          label.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              label.blur();
+            }
+          });
+
+          // 2. Flexible Dark Dropzone
+          const dropzone = document.createElement('div');
+          dropzone.className = 'tier-dropzone';
+          dropzone.dataset.zone = tier.id;
+
+          tier.items.forEach(itemId => {
+            const itemEl = createItemElement(itemId);
+            if (itemEl) dropzone.appendChild(itemEl);
+          });
+
+          attachDropzoneEvents(dropzone, tier.id);
+
+          // 3. Compact Row Control Panel (3x2 Grid: Up, Settings, Delete / Down, Clear, Add Below)
+          const controls = document.createElement('div');
+          controls.className = 'row-controls';
+
+          // [1] Move Up
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'row-ctrl-btn';
+          upBtn.title = 'Move tier up';
+          upBtn.disabled = index === 0;
+          upBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 15l-6-6-6 6"/></svg>';
+          upBtn.addEventListener('click', () => {
+            if (index > 0) {
+              const temp = state.tiers[index - 1];
+              state.tiers[index - 1] = state.tiers[index];
+              state.tiers[index] = temp;
+              renderBoard();
+            }
+          });
+
+          // [2] Settings Gear
+          const settingsBtn = document.createElement('button');
+          settingsBtn.type = 'button';
+          settingsBtn.className = 'row-ctrl-btn';
+          settingsBtn.title = 'Tier color & row settings';
+          settingsBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+          settingsBtn.addEventListener('click', () => openTierSettingsModal(tier.id));
+
+          // [3] Direct One-Click Delete Row Button
+          const deleteRowBtn = document.createElement('button');
+          deleteRowBtn.type = 'button';
+          deleteRowBtn.className = 'row-ctrl-btn btn-delete-row';
+          deleteRowBtn.title = 'Delete this tier row';
+          deleteRowBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+          deleteRowBtn.addEventListener('click', () => {
+            deleteTierRowById(tier.id);
+          });
+
+          // [4] Move Down
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.className = 'row-ctrl-btn';
+          downBtn.title = 'Move tier down';
+          downBtn.disabled = index === state.tiers.length - 1;
+          downBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>';
+          downBtn.addEventListener('click', () => {
+            if (index < state.tiers.length - 1) {
+              const temp = state.tiers[index + 1];
+              state.tiers[index + 1] = state.tiers[index];
+              state.tiers[index] = temp;
+              renderBoard();
+            }
+          });
+
+          // [5] Clear Row Items
+          const clearBtn = document.createElement('button');
+          clearBtn.type = 'button';
+          clearBtn.className = 'row-ctrl-btn';
+          clearBtn.title = 'Clear items back to unranked pool';
+          clearBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+          clearBtn.addEventListener('click', () => {
+            if (tier.items.length > 0) {
+              state.unranked.push(...tier.items);
+              tier.items = [];
+              renderAll();
+              showToast(`CLEARED ROW "${tier.name}"`);
+            }
+          });
+
+          // [6] Quick Add Row Below
+          const addBelowBtn = document.createElement('button');
+          addBelowBtn.type = 'button';
+          addBelowBtn.className = 'row-ctrl-btn';
+          addBelowBtn.title = 'Insert new row below';
+          addBelowBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>';
+          addBelowBtn.addEventListener('click', () => {
+            state.tiers.splice(index + 1, 0, {
+              id: genId('tier'),
+              name: 'NEW',
+              color: '#A3A3A3',
+              items: []
+            });
+            renderBoard();
+          });
+
+          controls.appendChild(upBtn);
+          controls.appendChild(settingsBtn);
+          controls.appendChild(deleteRowBtn);
+          controls.appendChild(downBtn);
+          controls.appendChild(clearBtn);
+          controls.appendChild(addBelowBtn);
+
+          row.appendChild(label);
+          row.appendChild(dropzone);
+          row.appendChild(controls);
+          tierBoard.appendChild(row);
+        });
+      }
+
+      function renderUnrankedPool() {
+        unrankedPool.innerHTML = '';
+        unrankedCountBadge.textContent = `${state.unranked.length} ITEM${state.unranked.length === 1 ? '' : 'S'}`;
+
+        if (state.unranked.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'w-full min-h-[98px] flex flex-col items-center justify-center text-center pointer-events-none select-none';
+          empty.innerHTML = `
+            <span class="label-caps text-xs font-bold text-[#FFFFFF] underline underline-offset-4">DROP OR CLICK HERE TO UPLOAD IMAGES</span>
+            <span class="text-[11px] text-[#A3A3A3] mt-1.5">Supports batch PNG, JPG, WEBP, GIF — or click "Load Demo Tiles" above</span>
+          `;
+          unrankedPool.appendChild(empty);
+          return;
+        }
+
+        state.unranked.forEach(itemId => {
+          const itemEl = createItemElement(itemId);
+          if (itemEl) unrankedPool.appendChild(itemEl);
+        });
+      }
+
+      function renderAll() {
+        renderBoard();
+        renderUnrankedPool();
+      }
+
+      /* ----------------------------------------------------------------------
+         DRAG & DROP (HTML5 + PRECISION INSERTION MARKER)
+         ---------------------------------------------------------------------- */
+      function clearAllDragHighlights() {
+        document.querySelectorAll('.drag-active, .file-drag-active').forEach(el => {
+          el.classList.remove('drag-active', 'file-drag-active');
+        });
+      }
+
+      function calculateDropIndex(container, clientX, clientY) {
+        const children = Array.from(container.querySelectorAll('.tier-item'));
+        if (children.length === 0) {
+          return { index: 0, insertBeforeEl: null };
+        }
+
+        for (let i = 0; i < children.length; i++) {
+          const child = children[i];
+          const rect = child.getBoundingClientRect();
+
+          if (clientY < rect.top) {
+            return { index: i, insertBeforeEl: child };
+          }
+          if (clientY >= rect.top && clientY <= rect.bottom && clientX < rect.left + rect.width / 2) {
+            return { index: i, insertBeforeEl: child };
+          }
+        }
+
+        return { index: children.length, insertBeforeEl: null };
+      }
+
+      function showInsertionIndicator(container, clientX, clientY) {
+        const { index, insertBeforeEl } = calculateDropIndex(container, clientX, clientY);
+        const indicator = getDropIndicator();
+        if (insertBeforeEl) {
+          container.insertBefore(indicator, insertBeforeEl);
+        } else {
+          container.appendChild(indicator);
+        }
+        return index;
+      }
+
+      function attachDropzoneEvents(zoneEl, zoneId) {
+        zoneEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          const hasFiles = e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files') && !draggedItemId;
+
+          if (hasFiles && zoneId === 'unranked') {
+            zoneEl.classList.add('file-drag-active');
+            e.dataTransfer.dropEffect = 'copy';
+            return;
+          }
+
+          if (!draggedItemId) return;
+          e.dataTransfer.dropEffect = 'move';
+          zoneEl.classList.add('drag-active');
+          const idx = showInsertionIndicator(zoneEl, e.clientX, e.clientY);
+          currentDropTarget = { zone: zoneId, index: idx };
+        });
+
+        zoneEl.addEventListener('dragleave', (e) => {
+          if (!zoneEl.contains(e.relatedTarget)) {
+            zoneEl.classList.remove('drag-active', 'file-drag-active');
+          }
+        });
+
+        zoneEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove('drag-active', 'file-drag-active');
+          removeDropIndicator();
+
+          // Handle external file drop on unranked dock
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0 && !draggedItemId) {
+            handleImageFiles(e.dataTransfer.files);
+            return;
+          }
+
+          const itemId = draggedItemId || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+          if (!itemId) return;
+
+          const { index } = calculateDropIndex(zoneEl, e.clientX, e.clientY);
+          moveItemToZone(itemId, zoneId, index);
+          draggedItemId = null;
+          currentDropTarget = null;
+        });
+      }
+
+      // Attach dropzone events to unranked pool once
+      attachDropzoneEvents(unrankedPool, 'unranked');
+
+      // Make empty/open area of #unrankedPool clickable to open file picker
+      unrankedPool.addEventListener('click', (e) => {
+        if (e.target.closest('.tier-item') || e.target.closest('.item-delete-btn')) {
+          return;
+        }
+        imageFileInput.click();
+      });
+
+      /* ----------------------------------------------------------------------
+         TOUCH DRAG FALLBACK (MOBILE / TABLET)
+         ---------------------------------------------------------------------- */
+      document.addEventListener('touchmove', (e) => {
+        if (!touchDrag.active || !touchDrag.itemId) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - touchDrag.startX;
+        const dy = touch.clientY - touchDrag.startY;
+
+        if (!touchDrag.moved && Math.hypot(dx, dy) > 8) {
+          touchDrag.moved = true;
+          const item = state.items[touchDrag.itemId];
+          if (item) {
+            const ghost = document.createElement('div');
+            ghost.className = 'touch-drag-ghost';
+            const img = document.createElement('img');
+            img.src = item.src;
+            img.style.objectFit = state.fitMode;
+            ghost.appendChild(img);
+            document.body.appendChild(ghost);
+            touchDrag.ghostEl = ghost;
+          }
+        }
+
+        if (touchDrag.moved) {
+          e.preventDefault();
+          if (touchDrag.ghostEl) {
+            touchDrag.ghostEl.style.left = `${touch.clientX}px`;
+            touchDrag.ghostEl.style.top = `${touch.clientY}px`;
+          }
+
+          clearAllDragHighlights();
+          const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+          const dropzone = elUnder ? elUnder.closest('[data-zone]') : null;
+          if (dropzone) {
+            dropzone.classList.add('drag-active');
+            const idx = showInsertionIndicator(dropzone, touch.clientX, touch.clientY);
+            currentDropTarget = { zone: dropzone.dataset.zone, index: idx };
+          } else {
+            removeDropIndicator();
+            currentDropTarget = null;
+          }
+        }
+      }, { passive: false });
+
+      document.addEventListener('touchend', () => {
+        if (!touchDrag.active) return;
+
+        if (touchDrag.ghostEl) {
+          touchDrag.ghostEl.remove();
+          touchDrag.ghostEl = null;
+        }
+        clearAllDragHighlights();
+        removeDropIndicator();
+
+        if (touchDrag.moved && currentDropTarget && touchDrag.itemId) {
+          moveItemToZone(touchDrag.itemId, currentDropTarget.zone, currentDropTarget.index);
+        }
+
+        touchDrag.active = false;
+        touchDrag.itemId = null;
+        touchDrag.moved = false;
+        currentDropTarget = null;
+      });
+
+      /* ----------------------------------------------------------------------
+         TIER SETTINGS MODAL
+         ---------------------------------------------------------------------- */
+      function initColorSwatches() {
+        colorSwatchGrid.innerHTML = '';
+        COLOR_SWATCHES.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full h-7 border border-[#333333] hover:border-[#FFFFFF] cursor-pointer';
+          btn.style.backgroundColor = hex;
+          btn.title = hex;
+          btn.addEventListener('click', () => {
+            updateEditingTierColor(hex);
+          });
+          colorSwatchGrid.appendChild(btn);
+        });
+      }
+
+      function updateEditingTierColor(hex) {
+        const tier = state.tiers.find(t => t.id === state.editingTierId);
+        if (!tier) return;
+        const normalized = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
+        if (/^#[0-9A-F]{6}$/.test(normalized)) {
+          tier.color = normalized;
+          modalColorPicker.value = normalized;
+          modalColorHex.value = normalized;
+          renderBoard();
+        }
+      }
+
+      function openTierSettingsModal(tierId) {
+        const tier = state.tiers.find(t => t.id === tierId);
+        if (!tier) return;
+        state.editingTierId = tierId;
+        modalTierName.value = tier.name;
+        modalColorPicker.value = tier.color;
+        modalColorHex.value = tier.color.toUpperCase();
+        tierSettingsModal.classList.remove('hidden');
+        tierSettingsModal.classList.add('flex');
+      }
+
+      function closeTierSettingsModal() {
+        state.editingTierId = null;
+        tierSettingsModal.classList.add('hidden');
+        tierSettingsModal.classList.remove('flex');
+      }
+
+      modalTierName.addEventListener('input', () => {
+        const tier = state.tiers.find(t => t.id === state.editingTierId);
+        if (tier) {
+          tier.name = modalTierName.value;
+          renderBoard();
+        }
+      });
+
+      modalColorPicker.addEventListener('input', (e) => {
+        updateEditingTierColor(e.target.value);
+      });
+
+      modalColorHex.addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        if (/^#?[0-9A-Fa-f]{6}$/.test(val)) {
+          updateEditingTierColor(val);
+        }
+      });
+
+      modalInsertAboveBtn.addEventListener('click', () => {
+        const idx = state.tiers.findIndex(t => t.id === state.editingTierId);
+        if (idx === -1) return;
+        state.tiers.splice(idx, 0, {
+          id: genId('tier'),
+          name: 'NEW',
+          color: '#A3A3A3',
+          items: []
+        });
+        renderBoard();
+        closeTierSettingsModal();
+      });
+
+      modalInsertBelowBtn.addEventListener('click', () => {
+        const idx = state.tiers.findIndex(t => t.id === state.editingTierId);
+        if (idx === -1) return;
+        state.tiers.splice(idx + 1, 0, {
+          id: genId('tier'),
+          name: 'NEW',
+          color: '#A3A3A3',
+          items: []
+        });
+        renderBoard();
+        closeTierSettingsModal();
+      });
+
+      modalClearRowBtn.addEventListener('click', () => {
+        const tier = state.tiers.find(t => t.id === state.editingTierId);
+        if (!tier) return;
+        if (tier.items.length > 0) {
+          state.unranked.push(...tier.items);
+          tier.items = [];
+          renderAll();
+          showToast(`CLEARED ROW "${tier.name}"`);
+        }
+        closeTierSettingsModal();
+      });
+
+      modalDeleteRowBtn.addEventListener('click', () => {
+        const targetId = state.editingTierId;
+        if (deleteTierRowById(targetId)) {
+          closeTierSettingsModal();
+        }
+      });
+
+      closeModalBtn.addEventListener('click', closeTierSettingsModal);
+      modalDoneBtn.addEventListener('click', closeTierSettingsModal);
+      tierSettingsModal.addEventListener('click', (e) => {
+        if (e.target === tierSettingsModal) closeTierSettingsModal();
+      });
+
+      /* ----------------------------------------------------------------------
+         SHARE & SERIALIZE TIER LIST (TIERS + IMAGES)
+         ---------------------------------------------------------------------- */
+      function serializeTierListPayload() {
+        const itemKeys = Object.keys(state.items);
+        const keyToIdx = {};
+        const itemsList = itemKeys.map((key, idx) => {
+          keyToIdx[key] = idx;
+          return [state.items[key].src, state.items[key].name || ''];
+        });
+
+        return {
+          v: 1,
+          title: boardTitleInput.value.trim() || 'UNTITLED TIER LIST',
+          fit: state.fitMode,
+          tiers: state.tiers.map(t => ({
+            n: t.name,
+            c: t.color,
+            i: t.items.map(id => keyToIdx[id]).filter(idx => idx !== undefined)
+          })),
+          unranked: state.unranked.map(id => keyToIdx[id]).filter(idx => idx !== undefined),
+          items: itemsList
+        };
+      }
+
+      function encodeUtf8Base64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeUtf8Base64(b64Url) {
+        let b64 = String(b64Url).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
+      function restoreFromPayload(data) {
+        if (!data || !Array.isArray(data.tiers) || data.tiers.length === 0 || !Array.isArray(data.items)) {
+          return false;
+        }
+
+        const newItems = {};
+        const idxToId = [];
+        data.items.forEach((entry, idx) => {
+          const src = Array.isArray(entry) ? entry[0] : (entry && entry.src);
+          const name = Array.isArray(entry) ? (entry[1] || `Item ${idx + 1}`) : ((entry && entry.name) || `Item ${idx + 1}`);
+          if (typeof src === 'string' && src.length > 0) {
+            const id = genId('item');
+            newItems[id] = { id, src, name };
+            idxToId[idx] = id;
+          }
+        });
+
+        state.items = newItems;
+        state.tiers = data.tiers.map(t => ({
+          id: genId('tier'),
+          name: String(t.n !== undefined ? t.n : (t.name !== undefined ? t.name : 'TIER')),
+          color: /^#[0-9A-Fa-f]{6}$/.test(t.c || t.color) ? (t.c || t.color) : '#A3A3A3',
+          items: (t.i || t.items || []).map(idx => idxToId[idx]).filter(Boolean)
+        }));
+        state.unranked = (data.unranked || []).map(idx => idxToId[idx]).filter(Boolean);
+
+        if (typeof data.title === 'string' && data.title.trim()) {
+          boardTitleInput.value = data.title;
+        }
+        if (data.fit === 'cover' || data.fit === 'contain') {
+          setFitMode(data.fit);
+        }
+
+        updateTemplateHighlights(null);
+        renderAll();
+        return true;
+      }
+
+      function parseAndLoadSharedInput(rawText) {
+        const trimmed = (rawText || '').trim();
+        if (!trimmed) {
+          showToast('PASTE A SHARE LINK OR CODE FIRST');
+          return false;
+        }
+
+        try {
+          let payloadObj = null;
+          const hashMatch = trimmed.match(/#share=([A-Za-z0-9\-_]+)/);
+          if (hashMatch && hashMatch[1]) {
+            payloadObj = JSON.parse(decodeUtf8Base64(hashMatch[1]));
+          } else if (trimmed.startsWith('{')) {
+            payloadObj = JSON.parse(trimmed);
+          } else {
+            payloadObj = JSON.parse(decodeUtf8Base64(trimmed));
+          }
+
+          if (restoreFromPayload(payloadObj)) {
+            showToast('LOADED SHARED TIER LIST');
+            return true;
+          }
+        } catch (err) {
+          console.error('Share parse error:', err);
+        }
+        showToast('INVALID SHARE LINK OR CODE');
+        return false;
+      }
+
+      function openShareModal() {
+        try {
+          const payload = serializeTierListPayload();
+          const jsonStr = JSON.stringify(payload);
+          const encoded = encodeUtf8Base64(jsonStr);
+          const baseUrl = window.location.href.split('#')[0];
+          const shareUrl = `${baseUrl}#share=${encoded}`;
+
+          shareLinkInput.value = shareUrl;
+          shareCodeInput.value = encoded;
+          importShareTextarea.value = '';
+
+          const kbSize = (new Blob([shareUrl]).size / 1024).toFixed(1);
+          sharePayloadSize.textContent = `${kbSize} KB`;
+
+          if (shareUrl.length > 32000) {
+            shareLinkWarning.classList.remove('hidden');
+          } else {
+            shareLinkWarning.classList.add('hidden');
+          }
+
+          try {
+            window.history.replaceState(null, '', `#share=${encoded}`);
+          } catch (historyErr) {
+            // Safe fallback in sandboxed iframes
+          }
+
+          shareModal.classList.remove('hidden');
+          shareModal.classList.add('flex');
+        } catch (err) {
+          console.error('Error building share payload:', err);
+          showToast('COULD NOT GENERATE SHARE LINK');
+        }
+      }
+
+      function closeShareModal() {
+        shareModal.classList.add('hidden');
+        shareModal.classList.remove('flex');
+      }
+
+      shareBtn.addEventListener('click', openShareModal);
+      closeShareModalBtn.addEventListener('click', closeShareModal);
+      shareModalDoneBtn.addEventListener('click', closeShareModal);
+      shareModal.addEventListener('click', (e) => {
+        if (e.target === shareModal) closeShareModal();
+      });
+
+      copyShareLinkBtn.addEventListener('click', () => {
+        if (copyTextToClipboard(shareLinkInput.value)) {
+          showToast('COPIED SHAREABLE LINK');
+        } else {
+          shareLinkInput.select();
+          showToast('PRESS CTRL+C TO COPY LINK');
+        }
+      });
+
+      copyShareCodeBtn.addEventListener('click', () => {
+        if (copyTextToClipboard(shareCodeInput.value)) {
+          showToast('COPIED SHARE CODE');
+        } else {
+          shareCodeInput.select();
+          showToast('PRESS CTRL+C TO COPY CODE');
+        }
+      });
+
+      loadSharedDataBtn.addEventListener('click', () => {
+        if (parseAndLoadSharedInput(importShareTextarea.value)) {
+          closeShareModal();
+        }
+      });
+
+      function checkInitialUrlShare() {
+        try {
+          const hash = window.location.hash || '';
+          if (!hash.startsWith('#share=')) return false;
+          const encoded = hash.slice('#share='.length).trim();
+          if (!encoded) return false;
+          const decoded = decodeUtf8Base64(encoded);
+          const payload = JSON.parse(decoded);
+          if (restoreFromPayload(payload)) {
+            showToast('RESTORED SHARED TIER LIST');
+            return true;
+          }
+        } catch (err) {
+          console.warn('Invalid or unreadable share hash, loading defaults:', err);
+        }
+        return false;
+      }
+
+      /* ----------------------------------------------------------------------
+         GLOBAL KEYBOARD & TOP BAR CONTROLS
+         ---------------------------------------------------------------------- */
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!tierSettingsModal.classList.contains('hidden')) {
+            closeTierSettingsModal();
+          }
+          if (!shareModal.classList.contains('hidden')) {
+            closeShareModal();
+          }
+        }
+      });
+
+      uploadBtn.addEventListener('click', () => imageFileInput.click());
+      imageFileInput.addEventListener('change', (e) => {
+        handleImageFiles(e.target.files);
+        imageFileInput.value = '';
+      });
+
+      demoTilesBtn.addEventListener('click', generateDemoTiles);
+
+      templateBtns.forEach(btn => {
+        btn.addEventListener('click', () => applyTemplate(btn.dataset.template));
+      });
+
+      // Fit mode toggle
+      function setFitMode(mode) {
+        state.fitMode = mode;
+        document.body.classList.toggle('fit-cover', mode === 'cover');
+        document.body.classList.toggle('fit-contain', mode === 'contain');
+
+        if (mode === 'cover') {
+          fitCoverBtn.className = 'px-2.5 py-1 text-[11px] label-caps bg-[#FFFFFF] text-[#000000] font-bold cursor-pointer';
+          fitContainBtn.className = 'px-2.5 py-1 text-[11px] label-caps bg-[#1A1A1A] text-[#A3A3A3] hover:text-[#FFFFFF] cursor-pointer';
+        } else {
+          fitContainBtn.className = 'px-2.5 py-1 text-[11px] label-caps bg-[#FFFFFF] text-[#000000] font-bold cursor-pointer';
+          fitCoverBtn.className = 'px-2.5 py-1 text-[11px] label-caps bg-[#1A1A1A] text-[#A3A3A3] hover:text-[#FFFFFF] cursor-pointer';
+        }
+      }
+      fitCoverBtn.addEventListener('click', () => setFitMode('cover'));
+      fitContainBtn.addEventListener('click', () => setFitMode('contain'));
+
+      // Add Tier Row
+      addTierRowBtn.addEventListener('click', () => {
+        state.tiers.push({
+          id: genId('tier'),
+          name: 'NEW',
+          color: '#7FBFFF',
+          items: []
+        });
+        renderBoard();
+      });
+
+      // Reset Board (return all placed items to unranked pool)
+      resetBoardBtn.addEventListener('click', () => {
+        let moved = 0;
+        state.tiers.forEach(tier => {
+          moved += tier.items.length;
+          state.unranked.push(...tier.items);
+          tier.items = [];
+        });
+        renderAll();
+        showToast(moved > 0 ? `RETURNED ${moved} ITEM${moved > 1 ? 'S' : ''} TO POOL` : 'BOARD IS ALREADY EMPTY');
+      });
+
+      // Clear All Images
+      clearAllImagesBtn.addEventListener('click', () => {
+        const total = Object.keys(state.items).length;
+        if (total === 0) {
+          showToast('NO IMAGES TO CLEAR');
+          return;
+        }
+        state.tiers.forEach(t => { t.items = []; });
+        state.unranked = [];
+        state.items = {};
+        renderAll();
+        showToast(`CLEARED ALL ${total} IMAGES`);
+      });
+
+      // Download PNG via html2canvas
+      downloadPngBtn.addEventListener('click', async () => {
+        if (typeof html2canvas === 'undefined') {
+          showToast('EXPORT LIBRARY NOT LOADED');
+          return;
+        }
+
+        const originalHtml = downloadPngBtn.innerHTML;
+        downloadPngBtn.disabled = true;
+        downloadPngBtn.textContent = 'EXPORTING...';
+
+        try {
+          clearAllDragHighlights();
+          removeDropIndicator();
+          exportBoardTitleText.textContent = (boardTitleInput.value.trim() || 'UNTITLED TIER LIST').toUpperCase();
+          exportBoardHeader.classList.remove('hidden');
+          exportCaptureArea.classList.add('exporting');
+
+          await new Promise(resolve => setTimeout(resolve, 60));
+
+          const canvas = await html2canvas(exportCaptureArea, {
+            backgroundColor: '#000000',
+            scale: 2,
+            useCORS: true,
+            logging: false
+          });
+
+          const link = document.createElement('a');
+          const safeTitle = (boardTitleInput.value.trim() || 'tier-list')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+          link.download = `${safeTitle || 'tier-list'}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+
+          showToast('EXPORTED PNG SUCCESSFULLY');
+        } catch (err) {
+          console.error('PNG Export Error:', err);
+          showToast('EXPORT FAILED');
+        } finally {
+          exportCaptureArea.classList.remove('exporting');
+          exportBoardHeader.classList.add('hidden');
+          downloadPngBtn.disabled = false;
+          downloadPngBtn.innerHTML = originalHtml;
+        }
+      });
+
+      /* ----------------------------------------------------------------------
+         INITIALIZATION (Always renders default F - S Tier if no valid share)
+         ---------------------------------------------------------------------- */
+      initColorSwatches();
+      if (!checkInitialUrlShare()) {
+        applyTemplate('fs', true);
+      }
+    })();
+  </script>
+</body>
+</html>
